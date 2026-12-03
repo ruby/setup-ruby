@@ -29,7 +29,9 @@ If you do not see a new version more than 24 hours after it was released feel fr
 
 The current release team is @eregon @MSP-Greg @ntkme @flavorjones @larskanis @headius.
 They all have write access to the `setup-ruby` repository, to be able to merge and release `ruby-builder-bot` PRs adding new versions.
-The `ruby-builder-bot` PRs are created by [this workflow](https://github.com/ruby/ruby-builder/actions/workflows/check-new-releases.yml) which runs every hour.
+
+The `ruby-builder-bot` PRs are created by [this workflow](https://github.com/ruby/ruby-builder/actions/workflows/check-new-releases.yml).
+That workflow runs every hour and can also be triggered manually by the release team by commenting [here](https://github.com/ruby/ruby-builder/discussions/33).
 
 The release team can create releases by running [this workflow](https://github.com/ruby/setup-ruby/actions/workflows/release.yml).
 
