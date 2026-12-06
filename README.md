@@ -219,6 +219,10 @@ When there is no lockfile, one is generated with `bundle lock`, which is the sam
 In other words, it works exactly like `bundle install`.
 The hash of the generated lockfile is then used for caching, which is the only correct approach.
 
+When the installed gems match the cache key, the action skips the compact index cache.
+On a miss, it can restore the public RubyGems.org index so Bundler can fetch just the changes to its local metadata.
+The action skips this cache when a Bundler mirror is configured.
+
 #### Dealing with a corrupted cache
 
 In some rare scenarios (like using gems with C extensions whose functionality depends on libraries found on the system

@@ -192,26 +192,29 @@ export async function bundleInstall(gemfile, lockFile, platform, engine, rubyVer
   // cache key
   const paths = [cachePath]
   const baseKey = await computeBaseKey(engine, rubyVersion, lockFile, cacheVersion)
-  const key = `${baseKey}-${await common.hashFile(lockFile)}`
+  const lockHash = await common.hashFile(lockFile)
+  const key = `${baseKey}-${lockHash}`
   // If only Gemfile.lock changes we can reuse part of the cache, and clean old gem versions below
   const restoreKeys = [`${baseKey}-`]
   console.log(`Cache key: ${key}`)
 
   // restore cache & install
-  let cachedKey = null
-  try {
-    // .slice() to workaround https://github.com/actions/toolkit/issues/1377
-    cachedKey = await cache.restoreCache(paths.slice(), key, restoreKeys)
-  } catch (error) {
-    if (error.name === cache.ValidationError.name) {
-      throw error;
-    } else {
-      core.info(`[warning] There was an error restoring the cache ${error.message}`)
-    }
-  }
+  const cachedKey = await restoreCache(paths, key, restoreKeys)
+  const exactHit = common.isExactCacheKeyMatch(key, cachedKey)
 
   if (cachedKey) {
     console.log(`Found cache for key: ${cachedKey}`)
+  }
+
+  // Compact index files are independent of the Ruby ABI and installed gems.
+  const indexPrefix = `setup-ruby-compact-index-${cacheVersion.length}-${cacheVersion}-`
+  const indexKey = indexPrefix + lockHash
+  let indexPath, restoredIndexKey
+  if (!exactHit && /^  remote: https:\/\/rubygems\.org\/?\r?$/m.test(fs.readFileSync(lockFile, 'utf8'))) {
+    indexPath = await publicIndexPath()
+    if (indexPath) {
+      restoredIndexKey = await restoreCache([indexPath], indexKey, [indexPrefix])
+    }
   }
 
   const installArgs = ['install']
@@ -226,27 +229,60 @@ export async function bundleInstall(gemfile, lockFile, platform, engine, rubyVer
 
   // @actions/cache only allows to save for non-existing keys
   // Also, skip saving cache for merge_group event
-  if (!common.isExactCacheKeyMatch(key, cachedKey) && process.env['GITHUB_EVENT_NAME'] !== 'merge_group') {
+  if (!exactHit && process.env['GITHUB_EVENT_NAME'] !== 'merge_group') {
     if (cachedKey) { // existing cache but Gemfile.lock differs, clean old gems
       await exec.exec('bundle', ['clean'])
     }
 
-    // Error handling from https://github.com/actions/cache/blob/master/src/save.ts
     console.log('Saving cache')
-    try {
-      await cache.saveCache(paths, key)
-    } catch (error) {
-      if (error.name === cache.ValidationError.name) {
-        throw error;
-      } else if (error.name === cache.ReserveCacheError.name) {
-        core.info(error.message);
-      } else {
-        core.info(`[warning]${error.message}`)
-      }
+    await saveCache(paths, key)
+    if (indexPath && !common.isExactCacheKeyMatch(indexKey, restoredIndexKey) && fs.existsSync(path.join(indexPath, 'versions'))) {
+      await saveCache([indexPath], indexKey)
     }
   }
 
   return true
+}
+
+async function publicIndexPath() {
+  // Bundler keys mirrors by the original URL. Ask it for the effective source before sharing the index.
+  const script = `
+    Gem.activate_bin_path("bundler", "bundle")
+    require "bundler"
+    exit if Bundler.settings.all.any? {|key| key.start_with?("mirror.") }
+    url = "https://rubygems.org/"
+    source = Bundler::Source::Rubygems.new("remotes" => [url])
+    remote = Bundler::Source::Rubygems::Remote.new(source.remotes.first)
+    if remote.uri.to_s == url && (slug = remote.cache_slug)
+      print Bundler.user_cache.join("compact_index", slug).expand_path
+    end
+  `
+  const { exitCode, stdout } = await exec.getExecOutput('ruby', ['-e', script], { silent: true, ignoreReturnCode: true })
+  // Leave a runner's existing index in place, including one populated by bundle lock.
+  if (exitCode === 0 && path.isAbsolute(stdout) && !/[\r\n*?\[]/.test(stdout) && !fs.existsSync(stdout)) return stdout
+}
+
+async function restoreCache(paths, key, restoreKeys) {
+  try {
+    // .slice() to workaround https://github.com/actions/toolkit/issues/1377
+    return await cache.restoreCache(paths.slice(), key, restoreKeys)
+  } catch (error) {
+    if (error.name === cache.ValidationError.name) throw error
+    core.info(`[warning] There was an error restoring the cache ${error.message}`)
+  }
+}
+
+async function saveCache(paths, key) {
+  try {
+    await cache.saveCache(paths, key)
+  } catch (error) {
+    if (error.name === cache.ValidationError.name) throw error
+    if (error.name === cache.ReserveCacheError.name) {
+      core.info(error.message)
+    } else {
+      core.info(`[warning]${error.message}`)
+    }
+  }
 }
 
 async function computeBaseKey(engine, version, lockFile, cacheVersion) {
