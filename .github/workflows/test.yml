@@ -437,6 +437,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - run: yarn install
+    - run: yarn test
     - run: yarn run package
     - name: Check generated files are up to date
       run: git diff --exit-code
