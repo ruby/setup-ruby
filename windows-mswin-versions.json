@@ -24,6 +24,10 @@
     "arm64": "https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/ruby-4.0.10-arm64-mswin64_140.zip",
     "x64": "https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/ruby-4.0.10-x64-mswin64_140.zip"
   },
+  "4.1.0": {
+    "arm64": "https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/ruby-4.1.0-arm64-mswin64_140.zip",
+    "x64": "https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/ruby-4.1.0-x64-mswin64_140.zip"
+  },
   "head": {
     "arm64": "https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/dev/ruby-head-arm64-mswin64_140.zip",
     "x64": "https://cache.ruby-lang.org/pub/ruby/binaries/mswin64/dev/ruby-head-x64-mswin64_140.zip"
