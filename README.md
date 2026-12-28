@@ -286,12 +286,23 @@ This action might work with [self-hosted runners](https://docs.github.com/en/act
 if the [Runner Image](https://github.com/actions/runner-images) is very similar to the ones used by GitHub runners. Notably:
 
 * Make sure to use the same operating system and version.
-* Make sure to use the same version of libssl.
+* Use the libssl version required by the Ruby build. On Apple Silicon macOS,
+  some prebuilt CRuby releases link Homebrew's `openssl@4`. For example, the
+  Ruby 3.4.13 and 4.0.10 archives were built against OpenSSL 4.1.0, and the
+  Ruby 4.1.0 archive was built against OpenSSL 4.1.1. Install or upgrade the
+  Homebrew formula before running this action so the runner has a version at
+  least as recent as the one used to build the selected archive. Older Ruby
+  archives may still need `openssl@3`.
 * Make sure that the operating system has `libyaml-0` and [`libgmp`](https://stackoverflow.com/questions/26555902/ruby-v-dyld-library-not-loaded-usr-local-lib-libgmp-10-dylib) installed
 * The default tool cache directory (`/opt/hostedtoolcache` on Linux, `/Users/runner/hostedtoolcache` on macOS,
   `C:/hostedtoolcache/windows` on Windows) must be writable by the `runner` user.
   This is necessary since the Ruby builds embed the install path when built and cannot be moved around.
 * `/home/runner` must be writable by the `runner` user.
+
+On Apple Silicon macOS, check which version of the formula is active with
+`"$(brew --prefix openssl@4)/bin/openssl" version`. Once Ruby can load OpenSSL,
+compare its build-time and loaded library versions with
+`ruby -ropenssl -e 'puts OpenSSL::OPENSSL_VERSION, OpenSSL::OPENSSL_LIBRARY_VERSION'`.
 
 In other cases, you will need to install Ruby in the runner tool cache as shown by the action when it detects that case
 (run it so it will show you where to install Ruby).
